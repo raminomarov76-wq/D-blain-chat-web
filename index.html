@@ -6,11 +6,13 @@
 <title>D-BLAIN CHAT WEB</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#ffd600">
-<script src="https://jsdelivr.net"></script>
-<script src="https://jsdelivr.net"></script>
-<script src="https://jsdelivr.net"></script>
+<script>
+const h='https://'+'cdn.jsdelivr.net/npm/';
+document.write('<script src="'+h+'@supabase/supabase-js@2"><\/script>');
+document.write('<script src="'+h+'skulpt@1.2.0/dist/skulpt.min.js"><\/script>');
+document.write('<script src="'+h+'skulpt@1.2.0/dist/skulpt-stdlib.js"><\/script>');
+</script>
 <style>
-
 :root{--bg:#070709;--panel:#101014;--neon:#ffd600;--neon-dim:rgba(255,214,0,.15);--neon-glow:0 0 12px rgba(255,214,0,.55);--text:#f4f4f6;--muted:#8a8a98;--border:rgba(255,214,0,.25);--danger:#ff3b5c}
 *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
 body{background:var(--bg);color:var(--text);height:100dvh;overflow:hidden;display:flex;flex-direction:column}
@@ -176,7 +178,7 @@ input:focus,textarea:focus{border-color:var(--neon);box-shadow:0 0 8px rgba(255,
 const SUPABASE_URL='https://'+'pcgbfqlvsyrwzhvivzrp'+'.supabase.co';
 const SUPABASE_KEY='sb_publishable_VwEjr9RpBK1pgGbIfEaC5A_rZUFkfHc';
 const OWNER_EMAIL='raminomarov76@gmail.com';
-const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
 let currentUser=null,currentProfile=null,activeChat=null,currentEditingBot=null;
 let botStarState={step:null,tempName:''},botStarHistory=[];
