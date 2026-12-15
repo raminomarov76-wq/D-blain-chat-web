@@ -6,10 +6,11 @@
 <title>D-BLAIN CHAT WEB</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#ffd600">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%2309090b'/%3E%3Cpolygon points='50,8 90,30 90,70 50,92 10,70 10,30' fill='none' stroke='%23ffd600' stroke-width='5'/%3E%3Cpath d='M36,28 L52,28 C66,28 72,38 72,50 C72,62 66,72 52,72 L36,72 Z' fill='none' stroke='%23ffd600' stroke-width='5'/%3E%3C/svg%3E">
-<script src="https://jsdelivr.net"></script>
-<script src="https://jsdelivr.net"></script>
-<script src="https://jsdelivr.net"></script>
+<script>
+['@supabase/supabase-js@2','skulpt@1.2.0/dist/skulpt.min.js','skulpt@1.2.0/dist/skulpt-stdlib.js'].forEach(p=>{
+  document.write('<script src="https://jsdelivr.net+'"><\/script>');
+});
+</script>
 <style>
 :root{--bg:#070709;--panel:#101014;--neon:#ffd600;--neon-dim:rgba(255,214,0,.15);--neon-glow:0 0 12px rgba(255,214,0,.55);--text:#f4f4f6;--muted:#8a8a98;--border:rgba(255,214,0,.25);--danger:#ff3b5c}
 *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
@@ -178,7 +179,7 @@ input:focus,textarea:focus{border-color:var(--neon);box-shadow:0 0 8px rgba(255,
   </div>
 </div>
 <script>
-const SUPABASE_URL='https://supabase.co';
+const SUPABASE_URL='https://'+'pcgbfqlvsyrwzhvivzrp'+'.supabase.co';
 const SUPABASE_KEY='sb_publishable_VwEjr9RpBK1pgGbIfEaC5A_rZUFkfHc';
 const OWNER_EMAIL='raminomarov76@gmail.com';
 const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
@@ -281,7 +282,6 @@ function renderChatRow(key,title,sub,avatar,badge){
   const bg=badge?`<span class="badge">${badge}</span>`:'';
   return `<div class="chat-item" onclick="selectChat('${key}')"><div class="avatar">${av}</div><div class="chat-info"><div class="chat-name">${escapeHtml(title)} ${bg}</div><div class="chat-sub">${escapeHtml(sub)}</div></div></div>`;
 }
-
 async function handleSearch(q){
   q=q.trim().toLowerCase();
   if(!q)return loadChatList();
@@ -367,6 +367,7 @@ function updateHeader(){
 }
 
 function closeMobileChat(){document.getElementById('chat-area').classList.remove('open');activeChat=null;}
+
 async function loadDbMessages(chatId){
   const box=document.getElementById('messages-box');
   box.innerHTML='';
@@ -386,11 +387,10 @@ function appendMessageElement(m){
     if(m.media_type==='video')media=`<video src="${m.media_url}" controls></video>`;
     if(m.media_type==='audio')media=`<audio src="${m.media_url}" controls></audio>`;
   }
-  const time=new Date(m.created_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  const time=new Date(m.created_at).toLocaleTimeString(Array(),{hour:'2-digit',minute:'2-digit'});
   div.innerHTML=`${sender?`<div class="msg-sender">${escapeHtml(sender)}</div>`:''}${m.content?`<div>${escapeHtml(m.content).replace(/\n/g,'<br>')}</div>`:''}${media}<div class="msg-time">${time}</div>`;
   box.appendChild(div);box.scrollTop=box.scrollHeight;
 }
-
 function setupRealtime(){
   db.channel('rt-dblain').on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},p=>{
     const m=p.new;
@@ -566,7 +566,7 @@ async function saveBotSettings(){
 
 function openModal(id){document.getElementById(id).style.display='flex';}
 function closeModal(id){document.getElementById(id).style.display='none';}
-function nowTime(){return new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});}
+function nowTime(){return new Date().toLocaleTimeString(Array(),{hour:'2-digit',minute:'2-digit'});}
 function escapeHtml(s){return s?s.replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])):'';}
 
 initApp();
