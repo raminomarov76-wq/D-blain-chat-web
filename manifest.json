@@ -1,0 +1,15 @@
+{
+  "name": "D-BLAIN CHAT WEB",
+  "short_name": "D-BLAIN",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#ffd600",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%2309090b'/%3E%3Cpolygon points='50,8 90,30 90,70 50,92 10,70 10,30' fill='none' stroke='%23ffd600' stroke-width='5'/%3E%3Cpath d='M36,28 L52,28 C66,28 72,38 72,50 C72,62 66,72 52,72 L36,72 Z' fill='none' stroke='%23ffd600' stroke-width='5'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    }
+  ]
+}
