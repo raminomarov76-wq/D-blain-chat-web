@@ -66,6 +66,7 @@ input:focus,textarea:focus{border-color:var(--neon);box-shadow:0 0 8px rgba(255,
 @media(max-width:768px){.sidebar{width:100%}.chat-area{position:fixed;inset:0;z-index:50;transform:translateX(100%);transition:.25s ease}.chat-area.open{transform:translateX(0)}.back-btn{display:flex}}
 </style>
 </head>
+<body>
 <div id="auth-screen">
   <div class="auth-card">
     <svg class="logo-svg" width="80" height="80" viewBox="0 0 100 100" style="margin:0 auto">
@@ -73,11 +74,10 @@ input:focus,textarea:focus{border-color:var(--neon);box-shadow:0 0 8px rgba(255,
       <path d="M36,27 L52,27 C67,27 73,37 73,50 C73,63 67,73 52,73 L36,73 Z" fill="none" stroke="#ffd600" stroke-width="3.5"/>
     </svg>
     <div class="auth-title">D-BLAIN CHAT WEB</div>
-    <p style="font-size:13px;color:var(--muted)" id="auth-subtitle">Вход по электронной почте и паролю (без номера телефона)</p>
-    
+    <p style="font-size:13px;color:var(--muted)">Вход по электронной почте и паролю (без номера телефона)</p>
     <div style="display:flex;flex-direction:column;gap:12px">
       <input type="email" id="auth-email" placeholder="Введите ваш Email">
-      <input type="password" id="auth-pass" placeholder="Придумайте или введите пароль (от 6 символов)">
+      <input type="password" id="auth-pass" placeholder="Пароль (минимум 6 символов)">
       <div class="privacy-row" id="privacy-wrap" style="display:none">
         <input type="checkbox" id="privacy-check">
         <label for="privacy-check">Я принимаю <span class="link" onclick="openModal('modal-privacy')">Условия конфиденциальности</span></label>
@@ -87,7 +87,115 @@ input:focus,textarea:focus{border-color:var(--neon);box-shadow:0 0 8px rgba(255,
     </div>
   </div>
 </div>
-let isRegisterMode=false;
+
+<div id="app">
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <svg class="logo-svg" width="32" height="32" viewBox="0 0 100 100">
+        <polygon points="50,6 92,29 92,71 50,94 8,71 8,29" fill="none" stroke="#ffd600" stroke-width="5"/>
+        <path d="M36,27 L52,27 C67,27 73,37 73,50 C73,63 67,73 52,73 L36,73 Z" fill="none" stroke="#ffd600" stroke-width="5"/>
+      </svg>
+      <div class="brand-name">D-BLAIN CHAT</div>
+      <button class="icon-btn" onclick="requestPushPermission()">🔔</button>
+      <button class="icon-btn" onclick="openSettings()">⚙️</button>
+    </div>
+    <div class="search-box">
+      <input type="text" id="search-input" placeholder="🔍 Поиск людей или @ботов..." oninput="handleSearch(this.value)">
+    </div>
+    <div class="chat-list" id="chat-list"></div>
+  </div>
+
+  <div class="chat-area" id="chat-area">
+    <div class="chat-header" id="chat-header" style="display:none">
+      <button class="icon-btn back-btn" onclick="closeMobileChat()">⬅️</button>
+      <div class="avatar" id="active-avatar">D</div>
+      <div class="chat-info">
+        <div class="chat-name" id="active-name">Чат</div>
+        <div class="chat-sub" id="active-sub">В сети</div>
+      </div>
+      <button class="btn-outline" id="header-bot-btn" style="display:none" onclick="openBotSettings()">⚙️ Код бота</button>
+    </div>
+    <div class="messages-box" id="messages-box">
+      <div class="empty-state">Выберите чат слева или создайте Python-бота в <b>Bot Star</b>.</div>
+    </div>
+    <div class="input-bar" id="input-bar" style="display:none">
+      <input type="file" id="media-input" accept="image/*,video/*" style="display:none" onchange="uploadMediaFile(this)">
+      <button class="icon-btn" onclick="document.getElementById('media-input').click()">📎</button>
+      <input type="text" id="msg-input" placeholder="Сообщение..." onkeydown="if(event.key==='Enter')sendMessage()">
+      <button class="icon-btn" id="mic-btn" onclick="toggleVoiceRecord()">🎤</button>
+      <button class="btn" onclick="sendMessage()">➤</button>
+    </div>
+  </div>
+</div>
+<div class="modal-bg" id="modal-privacy">
+  <div class="modal-card">
+    <div class="modal-head"><h3>Условия конфиденциальности</h3><button class="icon-btn" onclick="closeModal('modal-privacy')">✖</button></div>
+    <div style="font-size:13px;color:var(--muted);line-height:1.5;display:flex;flex-direction:column;gap:8px">
+      <p><b>1. Данные:</b> Номер телефона не требуется. Вход только по Email и паролю.</p>
+      <p><b>2. Конфиденциальность:</b> Личные сообщения и медиа доступны только участникам диалога.</p>
+      <p><b>3. Поддержка:</b> Обращения в службу поддержки видит только администратор платформы.</p>
+      <p><b>4. Боты:</b> Код Python выполняется в браузере. Спам-боты запрещены.</p>
+    </div>
+    <button class="btn" onclick="closeModal('modal-privacy')">Понятно</button>
+  </div>
+</div>
+
+<div class="modal-bg" id="modal-settings">
+  <div class="modal-card">
+    <div class="modal-head"><h3>Настройки D-BLAIN</h3><button class="icon-btn" onclick="closeModal('modal-settings')">✖</button></div>
+    <div style="display:flex;align-items:center;gap:12px">
+      <div class="avatar" id="set-avatar-preview" style="width:56px;height:56px">U</div>
+      <input type="file" id="avatar-upload" accept="image/*" style="display:none" onchange="uploadAvatar(this)">
+      <button class="btn-outline" onclick="document.getElementById('avatar-upload').click()">Сменить аватарку</button>
+    </div>
+    <input type="text" id="set-username" placeholder="Никнейм">
+    <input type="text" id="set-bio" placeholder="О себе">
+    <button class="btn" onclick="saveProfile()">Сохранить</button>
+    <button class="btn-outline" onclick="openSupportChat();closeModal('modal-settings')">🛟 Служба поддержки</button>
+    <button class="btn-outline" onclick="openModal('modal-privacy')">📄 Конфиденциальность</button>
+    <button class="btn-outline" style="border-color:var(--danger);color:var(--danger)" onclick="logout()">Выйти</button>
+  </div>
+</div>
+
+<div class="modal-bg" id="modal-bot">
+  <div class="modal-card" style="max-width:520px">
+    <div class="modal-head"><h3>⚙️ Настройка бота (Python)</h3><button class="icon-btn" onclick="closeModal('modal-bot')">✖</button></div>
+    <div style="display:flex;align-items:center;gap:12px">
+      <div class="avatar" id="bot-set-avatar" style="width:50px;height:50px">🤖</div>
+      <input type="file" id="bot-avatar-upload" accept="image/*" style="display:none" onchange="uploadBotAvatar(this)">
+      <button class="btn-outline" onclick="document.getElementById('bot-avatar-upload').click()">Аватар бота</button>
+    </div>
+    <input type="text" id="bot-set-name" placeholder="Имя бота">
+    <input type="text" id="bot-set-token" readonly style="color:var(--neon);font-family:monospace;font-size:12px">
+    <input type="text" id="bot-set-welcome" placeholder="Приветствие">
+    <label style="font-size:12px;color:var(--neon)">Python код (переменные: <b>text</b>, <b>user_name</b>; вывод: <b>print()</b>)</label>
+    <textarea id="bot-set-code" class="code-editor" spellcheck="false"></textarea>
+    <button class="btn" onclick="saveBotSettings()">💾 Сохранить код</button>
+  </div>
+</div>
+<script>
+const SUPABASE_URL='https://'+'pcgbfqlvsyrwzhvivzrp'+'.supabase.co';
+const SUPABASE_KEY='sb_publishable_VwEjr9RpBK1pgGbIfEaC5A_rZUFkfHc';
+const OWNER_EMAIL='raminomarov76@gmail.com';
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+let currentUser=null,currentProfile=null,activeChat=null,currentEditingBot=null;
+let botStarState={step:null,tempName:''},botStarHistory=[];
+let mediaRecorder=null,audioChunks=[],isRecording=false,isRegisterMode=false;
+
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+async function initApp(){
+  const{data:{session}}=await db.auth.getSession();
+  if(session){
+    currentUser=session.user;
+    await loadUserProfile();
+    document.getElementById('auth-screen').style.display='none';
+    document.getElementById('app').style.display='flex';
+    setupRealtime();
+    loadChatList();
+  }
+}
 
 function toggleAuthMode(){
   isRegisterMode=!isRegisterMode;
@@ -100,7 +208,6 @@ async function handleAuthSubmit(){
   const email=document.getElementById('auth-email').value.trim();
   const password=document.getElementById('auth-pass').value.trim();
   if(!email||password.length<6)return alert('Введите Email и пароль (минимум 6 символов)!');
-  
   const btn=document.getElementById('auth-submit-btn');
   btn.disabled=true;
 
@@ -116,7 +223,7 @@ async function handleAuthSubmit(){
     if(data.session){
       initApp();
     }else{
-      alert('Письмо со ссылкой подтверждения отправлено на '+email+'! Перейдите по ссылке в письме (проверьте Спам), а затем нажмите «Войти».');
+      alert('Письмо со ссылкой отправлено на '+email+'! Перейдите по ссылке из письма (проверьте Спам), затем войдите.');
       toggleAuthMode();
     }
   }else{
@@ -126,6 +233,56 @@ async function handleAuthSubmit(){
     if(error)return alert('Ошибка входа: '+error.message);
     initApp();
   }
+}
+
+async function logout(){await db.auth.signOut();location.reload();}
+
+async function loadUserProfile(){
+  const{data}=await db.from('profiles').select('*').eq('id',currentUser.id).single();
+  currentProfile=data||{id:currentUser.id,email:currentUser.email,username:currentUser.email.split('@')[0]};
+}
+
+async function requestPushPermission(){
+  if(!('Notification' in window))return alert('Уведомления не поддерживаются.');
+  const p=await Notification.requestPermission();
+  if(p==='granted')showSystemNotification('D-BLAIN CHAT WEB','Уведомления включены!');
+}
+
+function showSystemNotification(title,body){
+  if('Notification' in window&&Notification.permission==='granted'){
+    if(navigator.serviceWorker&&navigator.serviceWorker.controller){
+      navigator.serviceWorker.ready.then(r=>r.showNotification(title,{body,tag:'dblain'}));
+    }else new Notification(title,{body});
+  }
+}
+
+async function loadChatList(){
+  const list=document.getElementById('chat-list');
+  list.innerHTML=renderChatRow('bot_star','Bot Star','Создать Python-бота','⭐','BOT');
+  if(currentUser.email===OWNER_EMAIL){
+    const{data:sup}=await db.from('chats').select('*,profiles!chats_user1_id_fkey(username,email)').eq('is_support',true);
+    if(sup)sup.forEach(c=>{
+      const u=c.profiles||{username:'Юзер',email:''};
+      list.innerHTML+=renderChatRow(`db_${c.id}`,`Тикет: ${u.username}`,u.email,'🛟','SUPPORT');
+    });
+  }else{
+    list.innerHTML+=renderChatRow('support_user','Служба поддержки','Чат с владельцем','🛟','HELP');
+  }
+  const{data:chats}=await db.from('chats').select('*,u1:profiles!chats_user1_id_fkey(id,username,avatar_url),u2:profiles!chats_user2_id_fkey(id,username,avatar_url),bots(*)').eq('is_support',false).or(`user1_id.eq.${currentUser.id},user2_id.eq.${currentUser.id}`);
+  if(chats)chats.forEach(c=>{
+    if(c.bot_id&&c.bots){
+      list.innerHTML+=renderChatRow(`db_${c.id}`,c.bots.name,`@${c.bots.username}`,c.bots.avatar_url||'🤖','BOT');
+    }else{
+      const o=c.u1.id===currentUser.id?c.u2:c.u1;
+      if(o)list.innerHTML+=renderChatRow(`db_${c.id}`,o.username,'Личный чат',o.avatar_url||o.username[0].toUpperCase(),'');
+    }
+  });
+}
+
+function renderChatRow(key,title,sub,avatar,badge){
+  const av=avatar.startsWith('http')?`<img src="${avatar}">`:avatar;
+  const bg=badge?`<span class="badge">${badge}</span>`:'';
+  return `<div class="chat-item" onclick="selectChat('${key}')"><div class="avatar">${av}</div><div class="chat-info"><div class="chat-name">${escapeHtml(title)} ${bg}</div><div class="chat-sub">${escapeHtml(sub)}</div></div></div>`;
 }
 async function handleSearch(q){
   q=q.trim().toLowerCase();
@@ -236,6 +393,7 @@ function appendMessageElement(m){
   div.innerHTML=`${sender?`<div class="msg-sender">${escapeHtml(sender)}</div>`:''}${m.content?`<div>${escapeHtml(m.content).replace(/\n/g,'<br>')}</div>`:''}${media}<div class="msg-time">${time}</div>`;
   box.appendChild(div);box.scrollTop=box.scrollHeight;
 }
+
 function setupRealtime(){
   db.channel('rt-dblain').on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},p=>{
     const m=p.new;
@@ -245,7 +403,6 @@ function setupRealtime(){
     }
   }).on('postgres_changes',{event:'INSERT',schema:'public',table:'chats'},()=>loadChatList()).subscribe();
 }
-
 async function sendMessage(){
   const inp=document.getElementById('msg-input');
   const text=inp.value.trim();
