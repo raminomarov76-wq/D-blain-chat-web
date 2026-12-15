@@ -260,6 +260,121 @@ function showSystemNotification(title,body){
 async function loadChatList(){
   const list=document.getElementById('chat-list');
   list.innerHTML=renderChatRow('bot_star','Bot Star','Создать Python-бота','⭐','BOT');
+  
+  if(currentUser.email===OWNER_EMAIL){
+    const{data:sup}=await db.from('chats').select('*,profiles!chats_user1_id_fkey(username,email)').eq('is_support',true);
+    const count=sup?sup.length:0;
+    list.innerHTML+=renderChatRow('owner_support_info','Служба поддержки (Админ)',`Активных обращений: ${count}`,'👑','OWNER');
+    if(sup)sup.forEach(c=>{
+      const u=c.profiles||{username:'Юзер',email:''};
+      list.innerHTML+=renderChatRow(`db_${c.id}`,`Тикет: ${u.username}`,u.email,'🛟','SUPPORT');
+    });
+  }else{
+    list.innerHTML+=renderChatRow('support_user','Служба поддержки','Чат с владельцем','🛟','HELP');
+  }
+
+  const{data:chats}=await db.from('chats').select('*,u1:profiles!chats_user1_id_fkey(id,username,avatar_url),u2:profiles!chats_user2_id_fkey(id,username,avatar_url),bots(*)').eq('is_support',false).or(`user1_id.eq.${currentUser.id},user2_id.eq.${currentUser.id}`);
+  if(chats)chats.forEach(c=>{
+    if(c.bot_id&&c.bots){
+      list.innerHTML+=renderChatRow(`db_${c.id}`,c.bots.name,`@${c.bots.username}`,c.bots.avatar_url||'🤖','BOT');
+    }else{
+      const o=c.u1.id===currentUser.id?c.u2:c.u1;
+      if(o)list.innerHTML+=renderChatRow(`db_${c.id}`,o.username,'Личный чат',o.avatar_url||o.username[0].toUpperCase(),'');
+    }
+  });
+}
+
+function renderChatRow(key,title,sub,avatar,badge){
+  const av=avatar.startsWith('http')?`<img src="${avatar}">`:avatar;
+  const bg=badge?`<span class="badge">${badge}</span>`:'';
+  return `<div class="chat-item" onclick="selectChat('${key}')"><div class="avatar">${av}</div><div class="chat-info"><div class="chat-name">${escapeHtml(title)} ${bg}</div><div class="chat-sub">${escapeHtml(sub)}</div></div></div>`;
+}
+<script>
+const SUPABASE_URL='https://'+'pcgbfqlvsyrwzhvivzrp'+'.supabase.co';
+const SUPABASE_KEY='sb_publishable_VwEjr9RpBK1pgGbIfEaC5A_rZUFkfHc';
+const OWNER_EMAIL='raminomarov76@gmail.com';
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+let currentUser=null,currentProfile=null,activeChat=null,currentEditingBot=null;
+let botStarState={step:null,tempName:''},botStarHistory=[];
+let mediaRecorder=null,audioChunks=[],isRecording=false,isRegisterMode=false;
+
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+async function initApp(){
+  const{data:{session}}=await db.auth.getSession();
+  if(session){
+    currentUser=session.user;
+    await loadUserProfile();
+    document.getElementById('auth-screen').style.display='none';
+    document.getElementById('app').style.display='flex';
+    setupRealtime();
+    loadChatList();
+  }
+}
+
+function toggleAuthMode(){
+  isRegisterMode=!isRegisterMode;
+  document.getElementById('privacy-wrap').style.display=isRegisterMode?'flex':'none';
+  document.getElementById('auth-submit-btn').innerText=isRegisterMode?'Зарегистрироваться':'Войти';
+  document.getElementById('auth-toggle-link').innerText=isRegisterMode?'Уже есть аккаунт? Войти':'Нет аккаунта? Зарегистрироваться';
+}
+
+async function handleAuthSubmit(){
+  const email=document.getElementById('auth-email').value.trim();
+  const password=document.getElementById('auth-pass').value.trim();
+  if(!email||password.length<6)return alert('Введите Email и пароль (минимум 6 символов)!');
+  const btn=document.getElementById('auth-submit-btn');
+  btn.disabled=true;
+
+  if(isRegisterMode){
+    if(!document.getElementById('privacy-check').checked){
+      btn.disabled=false;
+      return alert('Необходимо принять Условия конфиденциальности!');
+    }
+    btn.innerText='Регистрация...';
+    const{data,error}=await db.auth.signUp({email,password});
+    btn.disabled=false;btn.innerText='Зарегистрироваться';
+    if(error)return alert('Ошибка регистрации: '+error.message);
+    if(data.session){
+      initApp();
+    }else{
+      alert('Письмо со ссылкой отправлено на '+email+'! Перейдите по ссылке из письма (проверьте Спам), затем войдите.');
+      toggleAuthMode();
+    }
+  }else{
+    btn.innerText='Вход...';
+    const{error}=await db.auth.signInWithPassword({email,password});
+    btn.disabled=false;btn.innerText='Войти';
+    if(error)return alert('Ошибка входа: '+error.message);
+    initApp();
+  }
+}
+
+async function logout(){await db.auth.signOut();location.reload();}
+
+async function loadUserProfile(){
+  const{data}=await db.from('profiles').select('*').eq('id',currentUser.id).single();
+  currentProfile=data||{id:currentUser.id,email:currentUser.email,username:currentUser.email.split('@')[0]};
+}
+
+async function requestPushPermission(){
+  if(!('Notification' in window))return alert('Уведомления не поддерживаются.');
+  const p=await Notification.requestPermission();
+  if(p==='granted')showSystemNotification('D-BLAIN CHAT WEB','Уведомления включены!');
+}
+
+function showSystemNotification(title,body){
+  if('Notification' in window&&Notification.permission==='granted'){
+    if(navigator.serviceWorker&&navigator.serviceWorker.controller){
+      navigator.serviceWorker.ready.then(r=>r.showNotification(title,{body,tag:'dblain'}));
+    }else new Notification(title,{body});
+  }
+}
+
+async function loadChatList(){
+  const list=document.getElementById('chat-list');
+  list.innerHTML=renderChatRow('bot_star','Bot Star','Создать Python-бота','⭐','BOT');
   if(currentUser.email===OWNER_EMAIL){
     const{data:sup}=await db.from('chats').select('*,profiles!chats_user1_id_fkey(username,email)').eq('is_support',true);
     if(sup)sup.forEach(c=>{
@@ -285,125 +400,6 @@ function renderChatRow(key,title,sub,avatar,badge){
   const bg=badge?`<span class="badge">${badge}</span>`:'';
   return `<div class="chat-item" onclick="selectChat('${key}')"><div class="avatar">${av}</div><div class="chat-info"><div class="chat-name">${escapeHtml(title)} ${bg}</div><div class="chat-sub">${escapeHtml(sub)}</div></div></div>`;
 }
-async function handleSearch(q){
-  q=q.trim().toLowerCase();
-  if(!q)return loadChatList();
-  const list=document.getElementById('chat-list');
-  list.innerHTML='';
-  const{data:users}=await db.from('profiles').select('*').ilike('username',`%${q}%`).neq('id',currentUser.id).limit(10);
-  if(users)users.forEach(u=>{
-    list.innerHTML+=`<div class="chat-item" onclick="startDirectChat('${u.id}')"><div class="avatar">${u.avatar_url?`<img src="${u.avatar_url}">`:u.username[0].toUpperCase()}</div><div class="chat-info"><div class="chat-name">${escapeHtml(u.username)}</div><div class="chat-sub">Написать</div></div></div>`;
-  });
-  const bq=q.replace('@','');
-  const{data:bots}=await db.from('bots').select('*').or(`username.ilike.%${bq}%,name.ilike.%${bq}%`).limit(10);
-  if(bots)bots.forEach(b=>{
-    list.innerHTML+=`<div class="chat-item" onclick="startBotChat('${b.id}')"><div class="avatar">${b.avatar_url?`<img src="${b.avatar_url}">`:'🤖'}</div><div class="chat-info"><div class="chat-name">${escapeHtml(b.name)} <span class="badge">BOT</span></div><div class="chat-sub">@${escapeHtml(b.username)}</div></div></div>`;
-  });
-}
-
-async function selectChat(key){
-  document.getElementById('chat-header').style.display='flex';
-  document.getElementById('input-bar').style.display='flex';
-  document.getElementById('header-bot-btn').style.display='none';
-  document.getElementById('chat-area').classList.add('open');
-
-  if(key==='bot_star'){
-    activeChat={type:'bot_star',title:'Bot Star',sub:'Конструктор ботов',avatar:'⭐'};
-    updateHeader();
-    if(botStarHistory.length===0)botStarHistory.push({out:false,text:'Привет! Я Bot Star.\nКоманды:\n/newbot — создать бота\n/mybots — ваши боты',time:nowTime()});
-    return renderBotStarMessages();
-  }
-  if(key==='support_user')return openSupportChat();
-
-  if(key.startsWith('db_')){
-    const id=key.replace('db_','');
-    const{data:c}=await db.from('chats').select('*,u1:profiles!chats_user1_id_fkey(*),u2:profiles!chats_user2_id_fkey(*),bots(*)').eq('id',id).single();
-    if(!c)return;
-    if(c.is_support){
-      activeChat={type:'support',id:c.id,title:`Тикет: ${c.u1.username}`,sub:c.u1.email,avatar:'🛟'};
-    }else if(c.bot_id&&c.bots){
-      activeChat={type:'bot',id:c.id,title:c.bots.name,sub:`@${c.bots.username}`,avatar:c.bots.avatar_url||'🤖',botData:c.bots};
-      if(c.bots.owner_id===currentUser.id){document.getElementById('header-bot-btn').style.display='block';currentEditingBot=c.bots;}
-    }else{
-      const o=c.u1.id===currentUser.id?c.u2:c.u1;
-      activeChat={type:'direct',id:c.id,title:o.username,sub:o.bio||'В сети',avatar:o.avatar_url||o.username[0].toUpperCase()};
-    }
-    updateHeader();
-    loadDbMessages(c.id);
-  }
-}
-
-async function openSupportChat(){
-  document.getElementById('chat-header').style.display='flex';
-  document.getElementById('input-bar').style.display='flex';
-  document.getElementById('header-bot-btn').style.display='none';
-  document.getElementById('chat-area').classList.add('open');
-  let{data:ex}=await db.from('chats').select('*').eq('user1_id',currentUser.id).eq('is_support',true).maybeSingle();
-  if(!ex){const{data:cr}=await db.from('chats').insert({user1_id:currentUser.id,is_support:true}).select().single();ex=cr;}
-  activeChat={type:'support',id:ex.id,title:'Служба поддержки',sub:'Видит только владелец',avatar:'🛟'};
-  updateHeader();loadDbMessages(ex.id);
-}
-
-async function startDirectChat(uid){
-  document.getElementById('search-input').value='';
-  const{data:ex}=await db.from('chats').select('*').eq('is_support',false).is('bot_id',null).or(`and(user1_id.eq.${currentUser.id},user2_id.eq.${uid}),and(user1_id.eq.${uid},user2_id.eq.${currentUser.id})`).maybeSingle();
-  if(ex){loadChatList();return selectChat(`db_${ex.id}`);}
-  const{data:cr}=await db.from('chats').insert({user1_id:currentUser.id,user2_id:uid}).select().single();
-  loadChatList();selectChat(`db_${cr.id}`);
-}
-
-async function startBotChat(bid){
-  document.getElementById('search-input').value='';
-  const{data:ex}=await db.from('chats').select('*').eq('user1_id',currentUser.id).eq('bot_id',bid).maybeSingle();
-  if(ex){loadChatList();return selectChat(`db_${ex.id}`);}
-  const{data:bot}=await db.from('bots').select('*').eq('id',bid).single();
-  const{data:cr}=await db.from('chats').insert({user1_id:currentUser.id,bot_id:bid}).select().single();
-  await db.from('messages').insert({chat_id:cr.id,sender_id:currentUser.id,content:bot.welcome_message,is_bot:true});
-  loadChatList();selectChat(`db_${cr.id}`);
-}
-
-function updateHeader(){
-  document.getElementById('active-name').innerText=activeChat.title;
-  document.getElementById('active-sub').innerText=activeChat.sub;
-  const av=document.getElementById('active-avatar');
-  av.innerHTML=activeChat.avatar.startsWith('http')?`<img src="${activeChat.avatar}">`:activeChat.avatar;
-}
-
-function closeMobileChat(){document.getElementById('chat-area').classList.remove('open');activeChat=null;}
-
-async function loadDbMessages(chatId){
-  const box=document.getElementById('messages-box');
-  box.innerHTML='';
-  const{data:msgs}=await db.from('messages').select('*,profiles(username)').eq('chat_id',chatId).order('created_at',{ascending:true});
-  if(msgs)msgs.forEach(m=>appendMessageElement(m));
-}
-
-function appendMessageElement(m){
-  const box=document.getElementById('messages-box');
-  const isOut=m.sender_id===currentUser.id&&!m.is_bot;
-  const div=document.createElement('div');
-  div.className=`msg ${isOut?'out':'in'}`;
-  const sender=!isOut?(m.is_bot?`🤖 ${activeChat.title}`:(m.profiles?.username||'Собеседник')):'';
-  let media='';
-  if(m.media_url){
-    if(m.media_type==='image')media=`<img src="${m.media_url}">`;
-    if(m.media_type==='video')media=`<video src="${m.media_url}" controls></video>`;
-    if(m.media_type==='audio')media=`<audio src="${m.media_url}" controls></audio>`;
-  }
-  const time=new Date(m.created_at).toLocaleTimeString(Array(),{hour:'2-digit',minute:'2-digit'});
-  div.innerHTML=`${sender?`<div class="msg-sender">${escapeHtml(sender)}</div>`:''}${m.content?`<div>${escapeHtml(m.content).replace(/\n/g,'<br>')}</div>`:''}${media}<div class="msg-time">${time}</div>`;
-  box.appendChild(div);box.scrollTop=box.scrollHeight;
-}
-
-function setupRealtime(){
-  db.channel('rt-dblain').on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},p=>{
-    const m=p.new;
-    if(activeChat&&activeChat.id===m.chat_id)appendMessageElement(m);
-    if(m.sender_id!==currentUser.id||m.is_bot){
-      if(document.hidden||!activeChat||activeChat.id!==m.chat_id)showSystemNotification('D-BLAIN CHAT',m.content||'Медиафайл');
-    }
-  }).on('postgres_changes',{event:'INSERT',schema:'public',table:'chats'},()=>loadChatList()).subscribe();
-}
 async function sendMessage(){
   const inp=document.getElementById('msg-input');
   const text=inp.value.trim();
@@ -418,9 +414,10 @@ async function uploadMediaFile(inp){
   const file=inp.files[0];
   if(!file||!activeChat||activeChat.type==='bot_star')return;
   const type=file.type.startsWith('video')?'video':'image';
-  const path=`${currentUser.id}/${Date.now()}_${file.name.replace(/[^a-zA-Z0-9.]/g,'')}`;
-  const{error}=await db.storage.from('chat-media').upload(path,file);
-  if(error)return alert('Ошибка: '+error.message);
+  const ext=file.name.split('.').pop()||(type==='video'?'mp4':'jpg');
+  const path=`${currentUser.id}/${Date.now()}.${ext}`;
+  const{error}=await db.storage.from('chat-media').upload(path,file,{upsert:true});
+  if(error)return alert('Ошибка загрузки (проверьте Storage chat-media): '+error.message);
   const{data:{publicUrl}}=db.storage.from('chat-media').getPublicUrl(path);
   await db.from('messages').insert({chat_id:activeChat.id,sender_id:currentUser.id,media_url:publicUrl,media_type:type});
   inp.value='';
@@ -437,11 +434,11 @@ async function toggleVoiceRecord(){
       mediaRecorder.onstop=async()=>{
         const blob=new Blob(audioChunks,{type:'audio/webm'});
         const path=`${currentUser.id}/v_${Date.now()}.webm`;
-        const{error}=await db.storage.from('chat-media').upload(path,blob);
+        const{error}=await db.storage.from('chat-media').upload(path,blob,{upsert:true});
         if(!error){
           const{data:{publicUrl}}=db.storage.from('chat-media').getPublicUrl(path);
           await db.from('messages').insert({chat_id:activeChat.id,sender_id:currentUser.id,media_url:publicUrl,media_type:'audio'});
-        }
+        }else alert('Ошибка голосового: '+error.message);
         stream.getTracks().forEach(t=>t.stop());
       };
       mediaRecorder.start();isRecording=true;btn.classList.add('recording-pulse');
@@ -517,17 +514,22 @@ async function saveProfile(){
   if(!username)return alert('Введите никнейм');
   const{error}=await db.from('profiles').update({username,bio}).eq('id',currentUser.id);
   if(error)return alert('Ошибка: '+error.message);
-  await loadUserProfile();closeModal('modal-settings');loadChatList();
+  await loadUserProfile();closeModal('modal-settings');loadChatList();alert('Профиль сохранен!');
 }
 
 async function uploadAvatar(inp){
   const f=inp.files[0];if(!f)return;
-  const p=`avatars/${currentUser.id}_${Date.now()}`;
-  const{error}=await db.storage.from('chat-media').upload(p,f);
-  if(error)return alert('Ошибка: '+error.message);
+  const ext=f.name.split('.').pop()||'jpg';
+  const p=`avatars/${currentUser.id}_${Date.now()}.${ext}`;
+  const{error}=await db.storage.from('chat-media').upload(p,f,{upsert:true});
+  if(error)return alert('Ошибка загрузки (проверьте Storage chat-media): '+error.message);
   const{data:{publicUrl}}=db.storage.from('chat-media').getPublicUrl(p);
-  await db.from('profiles').update({avatar_url:publicUrl}).eq('id',currentUser.id);
-  await loadUserProfile();document.getElementById('set-avatar-preview').innerHTML=`<img src="${publicUrl}">`;
+  const{error:dbErr}=await db.from('profiles').update({avatar_url:publicUrl}).eq('id',currentUser.id);
+  if(dbErr)return alert('Ошибка базы: '+dbErr.message);
+  await loadUserProfile();
+  document.getElementById('set-avatar-preview').innerHTML=`<img src="${publicUrl}">`;
+  loadChatList();
+  alert('Аватарка успешно обновлена!');
 }
 
 async function openBotSettingsById(id){
@@ -547,12 +549,16 @@ function openBotSettings(){
 
 async function uploadBotAvatar(inp){
   const f=inp.files[0];if(!f||!currentEditingBot)return;
-  const p=`bots/${currentEditingBot.id}_${Date.now()}`;
-  const{error}=await db.storage.from('chat-media').upload(p,f);
-  if(error)return alert('Ошибка: '+error.message);
+  const ext=f.name.split('.').pop()||'jpg';
+  const p=`bots/${currentEditingBot.id}_${Date.now()}.${ext}`;
+  const{error}=await db.storage.from('chat-media').upload(p,f,{upsert:true});
+  if(error)return alert('Ошибка загрузки: '+error.message);
   const{data:{publicUrl}}=db.storage.from('chat-media').getPublicUrl(p);
   await db.from('bots').update({avatar_url:publicUrl}).eq('id',currentEditingBot.id);
-  currentEditingBot.avatar_url=publicUrl;document.getElementById('bot-set-avatar').innerHTML=`<img src="${publicUrl}">`;loadChatList();
+  currentEditingBot.avatar_url=publicUrl;
+  document.getElementById('bot-set-avatar').innerHTML=`<img src="${publicUrl}">`;
+  loadChatList();
+  alert('Аватар бота обновлен!');
 }
 
 async function saveBotSettings(){
@@ -564,7 +570,7 @@ async function saveBotSettings(){
   if(error)return alert('Ошибка: '+error.message);
   currentEditingBot=data;
   if(activeChat&&activeChat.botData?.id===data.id){activeChat.botData=data;activeChat.title=data.name;updateHeader();}
-  closeModal('modal-bot');loadChatList();alert('Сохранено!');
+  closeModal('modal-bot');loadChatList();alert('Настройки бота сохранены!');
 }
 
 function openModal(id){document.getElementById(id).style.display='flex';}
