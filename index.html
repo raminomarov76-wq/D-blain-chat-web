@@ -455,8 +455,7 @@ function updateHeader(){
 
 function closeMobileChat(){document.getElementById('chat-area').classList.remove('open');activeChat=null;}
 async function loadDbMessages(chatId){
-  const box=document.getElementById('messages-box');
-  box.innerHTML='';
+  const box=document.getElementById('messages-box');box.innerHTML='';
   const{data:msgs}=await db.from('messages').select('*,profiles(username)').eq('chat_id',chatId).order('created_at',{ascending:true});
   if(msgs)msgs.forEach(m=>appendMessageElement(m));
 }
@@ -464,8 +463,7 @@ async function loadDbMessages(chatId){
 function appendMessageElement(m){
   const box=document.getElementById('messages-box');
   const isOut=m.sender_id===currentUser.id&&!m.is_bot;
-  const div=document.createElement('div');
-  div.className=`msg ${isOut?'out':'in'}`;
+  const div=document.createElement('div');div.className=`msg ${isOut?'out':'in'}`;
   const sender=!isOut?(m.is_bot?`🤖 ${activeChat.title}`:(m.profiles?.username||'Участник')):'';
   let media='';
   if(m.media_url){
@@ -540,32 +538,24 @@ function setRoomType(t){
   newRoomType=t;
   document.getElementById('type-group-btn').className=t==='group'?'btn':'btn-outline';
   document.getElementById('type-channel-btn').className=t==='channel'?'btn':'btn-outline';
-  document.getElementById('room-type-desc').innerText=t==='group'
-    ?'В группе писать и отправлять медиа могут все участники.'
-    :'В канале публиковать посты можете только вы, остальные — читают.';
+  document.getElementById('room-type-desc').innerText=t==='group'?'В группе писать и отправлять медиа могут все участники.':'В канале публиковать посты можете только вы, остальные — читают.';
 }
 
 async function createGroupOrChannel(){
   const title=document.getElementById('room-title').value.trim();
   const username=document.getElementById('room-username').value.replace('@','').trim().toLowerCase();
   if(!title||username.length<3)return alert('Введите название и @username (от 3 символов)!');
-  const{data:room,error}=await db.from('chats').insert({
-    user1_id:currentUser.id,chat_type:newRoomType,title,username
-  }).select().single();
+  const{data:room,error}=await db.from('chats').insert({user1_id:currentUser.id,chat_type:newRoomType,title,username}).select().single();
   if(error)return alert('Ошибка создания: '+error.message);
   await db.from('chat_members').insert({chat_id:room.id,user_id:currentUser.id,role:'admin'});
-  document.getElementById('room-title').value='';
-  document.getElementById('room-username').value='';
-  closeModal('modal-create-room');
-  loadChatList();
-  selectChat(`db_${room.id}`);
+  document.getElementById('room-title').value='';document.getElementById('room-username').value='';
+  closeModal('modal-create-room');loadChatList();selectChat(`db_${room.id}`);
 }
 
 async function joinRoom(chatId){
   document.getElementById('search-input').value='';
   await db.from('chat_members').upsert({chat_id:chatId,user_id:currentUser.id,role:'member'});
-  loadChatList();
-  selectChat(`db_${chatId}`);
+  loadChatList();selectChat(`db_${chatId}`);
 }
 
 async function handleBotStarCommand(text){
@@ -642,16 +632,12 @@ async function saveProfile(){
 async function uploadAvatar(inp){
   const f=inp.files[0];if(!f)return;
   const ext=f.name.split('.').pop()||'jpg';
-async function uploadAvatar(inp){
-  const f=inp.files[0];if(!f)return;
-  const ext=f.name.split('.').pop()||'jpg';
   const p=`avatars/${currentUser.id}_${Date.now()}.${ext}`;
   const{error}=await db.storage.from('chat-media').upload(p,f,{upsert:true});
   if(error)return alert('Ошибка загрузки: '+error.message);
   const{data:{publicUrl}}=db.storage.from('chat-media').getPublicUrl(p);
   await db.from('profiles').update({avatar_url:publicUrl}).eq('id',currentUser.id);
-  await loadUserProfile();
-  document.getElementById('set-avatar-preview').innerHTML=`<img src="${publicUrl}">`;
+  await loadUserProfile();document.getElementById('set-avatar-preview').innerHTML=`<img src="${publicUrl}">`;
   loadChatList();alert('Аватарка обновлена!');
 }
 
@@ -678,8 +664,7 @@ async function uploadBotAvatar(inp){
   if(error)return alert('Ошибка загрузки: '+error.message);
   const{data:{publicUrl}}=db.storage.from('chat-media').getPublicUrl(p);
   await db.from('bots').update({avatar_url:publicUrl}).eq('id',currentEditingBot.id);
-  currentEditingBot.avatar_url=publicUrl;
-  document.getElementById('bot-set-avatar').innerHTML=`<img src="${publicUrl}">`;
+  currentEditingBot.avatar_url=publicUrl;document.getElementById('bot-set-avatar').innerHTML=`<img src="${publicUrl}">`;
   loadChatList();alert('Аватар бота обновлен!');
 }
 
@@ -697,14 +682,8 @@ async function saveBotSettings(){
 
 function openModal(id){document.getElementById(id).style.display='flex';}
 function closeModal(id){document.getElementById(id).style.display='none';}
-function nowTime(){
-  const d=new Date();
-  return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
-}
-function escapeHtml(s){
-  if(!s)return '';
-  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
+function nowTime(){const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
+function escapeHtml(s){return s?String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'):'';}
 
 window.addEventListener('DOMContentLoaded',initApp);
 </script>
