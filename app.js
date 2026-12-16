@@ -105,7 +105,7 @@ async function loadStories() {
 }
 
 async function publishStory() {
-  const file = document.getElementById('story-file').files.item(0);
+  const file = document.getElementById('story-file').files[0];
   const caption = document.getElementById('story-caption').value.trim();
   if (!file) return alert('Выберите фото или видео для истории!');
   const btn = document.getElementById('publish-story-btn');
@@ -127,7 +127,7 @@ async function publishStory() {
 }
 
 function viewStory(idx) {
-  const st = storiesList.at(idx);
+  const st = storiesList[idx];
   if (!st) return;
   currentStoryIdx = idx;
   document.getElementById('sv-author').innerText = st.profiles?.username || 'История';
@@ -142,7 +142,7 @@ function viewStory(idx) {
 function nextStory() { if (currentStoryIdx + 1 < storiesList.length) viewStory(currentStoryIdx + 1); else closeModal('modal-view-story'); }
 function prevStory() { if (currentStoryIdx > 0) viewStory(currentStoryIdx - 1); }
 async function deleteCurrentStory() {
-  const st = storiesList.at(currentStoryIdx);
+  const st = storiesList[currentStoryIdx];
   if (!st) return;
   await db.from('stories').delete().eq('id', st.id);
   closeModal('modal-view-story');
@@ -476,7 +476,7 @@ async function sendMessage() {
 }
 
 async function uploadMediaFile(inp) {
-  const file = inp.files.item(0);
+  const file = inp.files[0];
   if (!file || !activeChat || activeChat.type === 'bot_star') return;
   const type = file.type.startsWith('video') ? 'video' : 'image';
   const ext = file.name.split('.').pop() || (type === 'video' ? 'mp4' : 'jpg');
@@ -596,7 +596,7 @@ function renderBotStarMessages() {
 function runUserPythonBot(bot, userText, chatId) {
   let out = '';
   const code = `text=${JSON.stringify(userText)}\nuser_name=${JSON.stringify(currentProfile?.username || 'User')}\n` + (bot.python_code || '');
-  Sk.configure({ output: t => { out += t; }, read: x => { if (!Sk.builtinFiles || !Sk.builtinFiles.files.item(x)) throw "Not found:" + x; return Sk.builtinFiles.files.item(x); } });
+  Sk.configure({ output: t => { out += t; }, read: x => { if (!Sk.builtinFiles || !Sk.builtinFiles.files[x]) throw "Not found:" + x; return Sk.builtinFiles.files[x]; } });
   Sk.misceval.asyncToPromise(() => Sk.importMainWithBody("<stdin>", false, code, true)).then(async () => {
     if (out.trim()) await db.from('messages').insert({ chat_id: chatId, sender_id: currentUser.id, content: out.trim(), is_bot: true });
   }).catch(async err => {
@@ -621,7 +621,7 @@ async function saveProfile() {
 }
 
 async function uploadAvatar(inp) {
-  const f = inp.files.item(0); if (!f) return;
+  const f = inp.files[0]; if (!f) return;
   const ext = f.name.split('.').pop() || 'jpg';
   const p = `avatars/${currentUser.id}_${Date.now()}.${ext}`;
   const { error } = await db.storage.from('chat-media').upload(p, f, { upsert: true });
@@ -648,7 +648,7 @@ function openBotSettings() {
 }
 
 async function uploadBotAvatar(inp) {
-  const f = inp.files.item(0); if (!f || !currentEditingBot) return;
+  const f = inp.files[0]; if (!f || !currentEditingBot) return;
   const ext = f.name.split('.').pop() || 'jpg';
   const p = `bots/${currentEditingBot.id}_${Date.now()}.${ext}`;
   const { error } = await db.storage.from('chat-media').upload(p, f, { upsert: true });
