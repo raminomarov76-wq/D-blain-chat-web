@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>D-BLAIN CHAT WEB</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt-stdlib.js"></script>
+</head>
+<body data-theme="dark">
+
+  <!-- ЭКРАН АВТОРИЗАЦИИ -->
+  <div id="auth-screen">
+    <div class="auth-card">
+      <div class="logo-title">
+        <svg class="neon-svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        D-BLAIN CHAT
+      </div>
+      <div style="text-align:center;color:var(--muted);font-size:13px;">Мессенджер нового поколения</div>
+      <input type="email" id="auth-email" placeholder="Ваш Email">
+      <input type="password" id="auth-pass" placeholder="Пароль (минимум 6 символов)">
+      <div id="privacy-wrap" style="display:none;align-items:center;gap:8px;font-size:12px;color:var(--muted);">
+        <input type="checkbox" id="privacy-check" style="width:auto;">
+        <label for="privacy-check">Принимаю условия конфиденциальности</label>
+      </div>
+      <button class="btn" id="auth-submit-btn" onclick="handleAuthSubmit()">Войти</button>
+      <div id="auth-toggle-link" onclick="toggleAuthMode()" style="text-align:center;font-size:13px;color:var(--accent);cursor:pointer;">Нет аккаунта? Зарегистрироваться</div>
+    </div>
+  </div>
+
+  <!-- ЭКРАН БАНА -->
+  <div id="banned-screen" style="display:none;">
+    <div class="auth-card" style="text-align:center;">
+      <div style="font-size:40px;">🚫</div>
+      <h3 style="color:var(--danger);">Аккаунт заблокирован</h3>
+      <p style="font-size:13px;color:var(--muted);">Ваш аккаунт был заблокирован владельцем D-BLAIN CHAT WEB за нарушение правил.</p>
+      <button class="btn-outline" onclick="logout()">Выйти</button>
+    </div>
+  </div>
+
+  <!-- ОСНОВНОЙ ИНТЕРФЕЙС -->
+  <div id="app">
+    <div class="sidebar">
+      <div class="sidebar-top">
+        <div class="brand">
+          <svg class="neon-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          D-BLAIN
+        </div>
+        <div class="top-actions">
+          <button class="icon-btn" id="owner-panel-btn" style="display:none;" onclick="openOwnerPanel()" title="Панель владельца">👑</button>
+          <button class="icon-btn" onclick="openModal('modal-new-room')" title="Создать группу/канал">➕</button>
+          <button class="icon-btn" onclick="requestPushPermission()" title="Уведомления">🔔</button>
+          <button class="icon-btn" onclick="openSettings()" title="Настройки">⚙</button>
+        </div>
+      </div>
+
+      <div class="search-box">
+        <input type="text" id="search-input" placeholder="Поиск людей, @ботов, каналов или код..." oninput="handleSearch(this.value)">
+      </div>
+
+      <div class="stories-bar" id="stories-bar"></div>
+      <div class="chat-list" id="chat-list"></div>
+    </div>
+
+    <div class="chat-area" id="chat-area">
+      <div class="chat-header" id="chat-header">
+        <div class="header-left" onclick="onHeaderClick()">
+          <button class="icon-btn back-btn" onclick="event.stopPropagation();document.getElementById('chat-area').classList.remove('open')">⬅</button>
+          <div class="avatar" id="header-avatar">D</div>
+          <div style="min-width:0;">
+            <div class="chat-name" id="header-title">Чат</div>
+            <div class="chat-sub" id="header-sub">в сети</div>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button class="btn-outline" id="header-members-btn" style="display:none;" onclick="openRoomMembers()">👥</button>
+          <button class="btn-outline" id="header-react-toggle-btn" style="display:none;" onclick="toggleRoomReactions()">👍 Вкл</button>
+          <button class="btn-outline" id="header-invite-btn" style="display:none;" onclick="copyInviteCode()">🔗</button>
+          <button class="btn-outline" id="header-verify-btn" style="display:none;" onclick="toggleVerifyActive()">✔</button>
+          <button class="btn-outline" id="header-bot-btn" style="display:none;" onclick="openBotEditor()">🤖 Код</button>
+        </div>
+      </div>
+
+      <div class="messages-box" id="messages-box">
+        <div style="margin:auto;text-align:center;color:var(--muted);font-size:14px;">Выберите чат слева, чтобы начать общение</div>
+      </div>
+
+      <div class="mute-banner" id="mute-banner">Вы временно замучены и не можете отправлять сообщения.</div>
+
+      <div class="input-bar" id="input-bar">
+        <input type="file" id="media-file-input" style="display:none;" onchange="handleMediaUpload(this.files[0])">
+        <button class="icon-btn" onclick="document.getElementById('media-file-input').click()">📎</button>
+        <input type="text" id="msg-input" placeholder="Сообщение..." onkeydown="if(event.key==='Enter')sendMessage()">
+        <button class="icon-btn" id="voice-btn" onclick="toggleVoiceRecord()">🎤</button>
+        <button class="btn" onclick="sendMessage()">➤</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- НАСТРОЙКИ ПРОФИЛЯ И ИНТЕРФЕЙСА -->
+  <div class="modal" id="modal-settings">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span>⚙ Настройки профиля</span>
+        <button class="icon-btn" onclick="closeModal('modal-settings')">✖</button>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;background:var(--surface-2);padding:10px 14px;border-radius:12px;border:1px solid var(--border);">
+        <span style="font-size:13px;color:var(--muted);">Баланс Star Коинов:</span>
+        <b style="color:var(--accent);font-size:16px;" id="set-star-coins">0 ⭐</b>
+      </div>
+
+      <div style="font-size:12px;color:var(--muted);font-weight:600;">Оформление интерфейса</div>
+      <div class="theme-grid">
+        <div class="theme-card" id="theme-opt-dark" onclick="setAppTheme('dark')">
+          <div class="theme-preview" style="background:linear-gradient(135deg,#0c0c0e,#2a2612);"></div>
+          Тёмная
+        </div>
+        <div class="theme-card" id="theme-opt-light" onclick="setAppTheme('light')">
+          <div class="theme-preview" style="background:linear-gradient(135deg,#f3f4f6,#fef08a);"></div>
+          Белая
+        </div>
+        <div class="theme-card" id="theme-opt-glass" onclick="setAppTheme('glass')">
+          <div class="theme-preview" style="background:linear-gradient(135deg,#38bdf8,#a855f7,#ec4899);"></div>
+          Жидкое стекло
+        </div>
+      </div>
+
+      <label style="font-size:12px;color:var(--muted);">Аватар (фото)</label>
+      <input type="file" id="set-avatar-file" accept="image/*">
+      <label style="font-size:12px;color:var(--muted);">Имя пользователя</label>
+      <input type="text" id="set-username" placeholder="Ваш никнейм">
+      <label style="font-size:12px;color:var(--muted);">О себе</label>
+      <textarea id="set-bio" rows="2" placeholder="Расскажите о себе..."></textarea>
+      <label style="font-size:12px;color:var(--muted);">Дата рождения (по желанию)</label>
+      <input type="date" id="set-birthday">
+
+      <div style="font-size:12px;color:var(--muted);font-weight:600;">Мои полученные подарки</div>
+      <div class="gift-showcase" id="my-gifts-box">Пока нет подарков</div>
+
+      <button class="btn" onclick="saveSettings()">💾 Сохранить изменения</button>
+      <button class="btn-danger" onclick="logout()">Выйти из аккаунта</button>
+    </div>
+  </div>
+
+  <!-- ПРОФИЛЬ ДРУГОГО ПОЛЬЗОВАТЕЛЯ И ПОДАРКИ -->
+  <div class="modal" id="modal-user-profile">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span>Профиль пользователя</span>
+        <button class="icon-btn" onclick="closeModal('modal-user-profile')">✖</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div class="avatar" id="up-avatar" style="width:58px;height:58px;font-size:22px;">U</div>
+        <div>
+          <div style="font-weight:700;font-size:17px;" id="up-name">Имя</div>
+          <div style="font-size:12px;color:var(--muted);" id="up-bio">О себе</div>
+          <div style="font-size:12px;color:var(--accent);margin-top:2px;" id="up-birthday"></div>
+        </div>
+      </div>
+
+      <div style="font-size:12px;color:var(--muted);font-weight:600;">Витрина подарков</div>
+      <div class="gift-showcase" id="up-gifts-box">Подарков пока нет</div>
+
+      <div style="font-size:12px;color:var(--muted);font-weight:600;">Отправить подарок (Ваш баланс: <span id="up-my-coins">0</span> ⭐)</div>
+      <div class="gifts-grid">
+        <div class="gift-card" onclick="sendGiftToUser(1)">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-2-3-5-3-5 0s5 0 5 0zm0 0c2-3 5-3 5 0s-5 0-5 0z"/></svg>
+          <div style="font-size:11px;font-weight:700;margin-top:4px;">Синий бокс</div>
+          <div style="font-size:11px;color:var(--accent);">15 ⭐</div>
+        </div>
+        <div class="gift-card" onclick="sendGiftToUser(2)">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-2-3-5-3-5 0s5 0 5 0zm0 0c2-3 5-3 5 0s-5 0-5 0z"/></svg>
+          <div style="font-size:11px;font-weight:700;margin-top:4px;">Изумрудный</div>
+          <div style="font-size:11px;color:var(--accent);">25 ⭐</div>
+        </div>
+        <div class="gift-card" onclick="sendGiftToUser(3)">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-2-3-5-3-5 0s5 0 5 0zm0 0c2-3 5-3 5 0s-5 0-5 0z"/></svg>
+          <div style="font-size:11px;font-weight:700;margin-top:4px;">Золотой VIP</div>
+          <div style="font-size:11px;color:var(--accent);">50 ⭐</div>
+        </div>
+      </div>
+
+      <!-- Панель модератора / владельца -->
+      <div id="up-staff-tools" style="display:none;flex-direction:column;gap:8px;border-top:1px solid var(--border);padding-top:10px;">
+        <div style="font-size:12px;color:var(--accent);font-weight:700;">Инструменты модерации</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn-outline" onclick="muteUserMinutes(10)">Мут 10м</button>
+          <button class="btn-outline" onclick="muteUserMinutes(60)">Мут 1ч</button>
+          <button class="btn-outline" onclick="muteUserMinutes(1440)">Мут 24ч</button>
+          <button class="btn-outline" onclick="muteUserMinutes(0)">Снять мут</button>
+        </div>
+        <button class="btn-outline" id="up-report-btn" onclick="reportUserToOwner()">📢 Пожаловаться владельцу</button>
+      </div>
+
+      <button class="btn-outline" id="up-block-btn" onclick="toggleBlockUser()">🚫 Заблокировать</button>
+      <button class="btn-danger" id="up-ban-btn" style="display:none;" onclick="toggleBanUserFromProfile()">🔨 Забанить навсегда</button>
+    </div>
+  </div>
+
+  <!-- СОЗДАНИЕ ГРУППЫ / КАНАЛА -->
+  <div class="modal" id="modal-new-room">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span>Создать группу или канал</span>
+        <button class="icon-btn" onclick="closeModal('modal-new-room')">✖</button>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn" id="type-group-btn" style="flex:1;" onclick="setRoomType('group')">👥 Группа</button>
+        <button class="btn-outline" id="type-channel-btn" style="flex:1;" onclick="setRoomType('channel')">📢 Канал</button>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn" id="priv-pub-btn" style="flex:1;" onclick="setRoomPrivacy(false)">🌐 Открытый</button>
+        <button class="btn-outline" id="priv-priv-btn" style="flex:1;" onclick="setRoomPrivacy(true)">🔒 Частный</button>
+      </div>
+      <input type="file" id="room-avatar-file" accept="image/*">
+      <input type="text" id="room-title" placeholder="Название">
+      <input type="text" id="room-username" placeholder="Юзернейм (например: news_chat)">
+      <button class="btn" id="create-room-btn" onclick="createRoom()">Создать</button>
+    </div>
+  </div>
+
+  <!-- УЧАСТНИКИ И АДМИНЫ ГРУППЫ / КАНАЛА -->
+  <div class="modal" id="modal-room-members">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span id="rm-modal-title">👥 Участники</span>
+        <button class="icon-btn" onclick="closeModal('modal-room-members')">✖</button>
+      </div>
+      <div id="rm-members-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+  </div>
+
+  <!-- РЕАКЦИИ НА СООБЩЕНИЕ -->
+  <div class="modal" id="modal-reactions">
+    <div class="modal-box" style="max-width:340px;">
+      <div class="modal-head">
+        <span>Выберите реакцию</span>
+        <button class="icon-btn" onclick="closeModal('modal-reactions')">✖</button>
+      </div>
+      <div class="reaction-picker">
+        <button class="reaction-choice" onclick="applyReaction('👍')">👍</button>
+        <button class="reaction-choice" onclick="applyReaction('❤️')">❤️</button>
+        <button class="reaction-choice" onclick="applyReaction('🔥')">🔥</button>
+        <button class="reaction-choice" onclick="applyReaction('😂')">😂</button>
+        <button class="reaction-choice" onclick="applyReaction('😮')">😮</button>
+        <button class="reaction-choice" onclick="applyReaction('⭐')">⭐</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ИСТОРИИ (ДОБАВИТЬ И ПРОСМОТР) -->
+  <div class="modal" id="modal-add-story">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span>Новая история (24 часа)</span>
+        <button class="icon-btn" onclick="closeModal('modal-add-story')">✖</button>
+      </div>
+      <input type="file" id="story-file" accept="image/*,video/*">
+      <input type="text" id="story-caption" placeholder="Подпись к истории...">
+      <button class="btn" id="publish-story-btn" onclick="publishStory()">Опубликовать историю</button>
+    </div>
+  </div>
+
+  <div class="modal" id="modal-view-story">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span id="sv-author">История</span>
+        <button class="icon-btn" onclick="closeModal('modal-view-story')">✖</button>
+      </div>
+      <div id="sv-media-box" style="text-align:center;"></div>
+      <div id="sv-caption" style="text-align:center;font-size:14px;"></div>
+      <div style="display:flex;justify-content:space-between;gap:8px;">
+        <button class="btn-outline" onclick="prevStory()">⬅</button>
+        <button class="btn-danger" id="sv-del-btn" style="display:none;" onclick="deleteCurrentStory()">🗑</button>
+        <button class="btn-outline" onclick="nextStory()">➡</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- РЕДАКТОР PYTHON-БОТА -->
+  <div class="modal" id="modal-bot-editor">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span id="bot-editor-title">Код Python-бота</span>
+        <button class="icon-btn" onclick="closeModal('modal-bot-editor')">✖</button>
+      </div>
+      <label style="font-size:12px;color:var(--muted);">Аватар бота</label>
+      <input type="file" id="bot-avatar-file" accept="image/*">
+      <textarea id="bot-code-area" rows="9" style="font-family:monospace;font-size:12px;"></textarea>
+      <button class="btn" id="save-bot-btn" onclick="saveBotCode()">💾 Сохранить бота</button>
+    </div>
+  </div>
+
+  <!-- ПАНЕЛЬ ВЛАДЕЛЬЦА -->
+  <div class="modal" id="modal-owner">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span>👑 Панель владельца</span>
+        <button class="icon-btn" onclick="closeModal('modal-owner')">✖</button>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="btn" id="tab-users-btn" onclick="loadAdminTab('users')">Юзеры</button>
+        <button class="btn-outline" id="tab-chats-btn" onclick="loadAdminTab('chats')">Чаты</button>
+        <button class="btn-outline" id="tab-bots-btn" onclick="loadAdminTab('bots')">Боты</button>
+        <button class="btn-outline" id="tab-reports-btn" onclick="loadAdminTab('reports')">Жалобы</button>
+      </div>
+      <div id="admin-content" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+  <script src="features.js"></script>
+</body>
+</html>
